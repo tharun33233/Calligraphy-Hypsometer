@@ -24,6 +24,22 @@ button { font: inherit; }
 .screen { position: relative; overflow: hidden; aspect-ratio: 16 / 9; min-height: 430px; border: 1px solid #d0ad6d55; border-radius: 6px; background: var(--paper); box-shadow: 0 24px 80px #0008; }
 canvas { display: block; width: 100%; height: 100%; }
 #interface { position: absolute; inset: 0; pointer-events: none; }
+.paper-panel { position: absolute; pointer-events: auto; top: 50%; left: 50%; width: min(470px, 85%); transform: translate(-50%, -50%); padding: clamp(24px, 5vw, 48px); background: rgba(245, 234, 207, .88); border: 1px solid #9a7447a8; box-shadow: 0 12px 50px #51381d1f, inset 0 0 0 5px #ead9b5; }
+.menu-panel { animation: unfurl .7s cubic-bezier(.2,.8,.2,1) both; }
+.paper-panel h2 { margin: 11px 0; font: 600 clamp(27px, 4vw, 43px)/1.08 'Playfair Display', Georgia, serif; color: var(--ink); }
+.paper-panel h2 em { color: var(--vermilion); font-weight: 500; }
+.panel-copy { max-width: 330px; color: #72573a; font-size: 11px; line-height: 1.8; }
+.menu-actions { display: grid; gap: 8px; width: min(280px, 100%); margin-top: 21px; }
+.paper-panel button { cursor: pointer; min-height: 39px; padding: 8px 13px; border: 1px solid #81613c88; background: transparent; color: var(--ink); text-align: left; font-size: 10px; letter-spacing: .06em; transition: background .2s, color .2s, transform .2s; }
+.paper-panel button:hover, .paper-panel button:focus-visible { background: var(--ink); color: var(--paper-light); transform: translateX(3px); outline: none; }
+.paper-panel button.primary { background: var(--vermilion); border-color: var(--vermilion); color: #fff0d6; }
+.paper-panel button.primary span { float: right; font-size: 16px; }
+.paper-panel button.quiet { border-color: transparent; color: #806b50; }
+.compact-panel { text-align: center; }
+.compact-panel .panel-copy { margin: 12px auto 20px; }
+.compact-panel button { text-align: center; }
+.seal { position: absolute; right: 22px; bottom: 20px; display: grid; place-content: center; width: 42px; height: 42px; border: 1px solid #a63c2680; border-radius: 50%; color: #a63c26; font-size: 9px; line-height: 1.1; text-align: center; transform: rotate(9deg); }
+@keyframes unfurl { from { opacity: 0; transform: translate(-50%, -47%) scaleY(.88); } to { opacity: 1; transform: translate(-50%, -50%) scaleY(1); } }
 footer { color: #9c8060; text-align: center; font-size: 10px; letter-spacing: .08em; margin-top: 13px; }
 
 @media (max-width: 640px) {

@@ -4,7 +4,61 @@
   const canvas = document.querySelector('#game');
   const ctx = canvas.getContext('2d');
   const screen = document.querySelector('#screen');
-  const state = { width: 0, height: 0, lastTime: 0, time: 0, mode: 'loading' };
+  const state = { width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu' };
+  const ui = document.querySelector('#interface');
+
+  function startGame() {
+    state.view = 'game';
+    ui.innerHTML = '<section class="paper-panel compact-panel"><p class="eyebrow">G1429 · FIELD STUDY</p><h2>Practice room</h2><p class="panel-copy">The measuring rig is being prepared.</p><button data-action="back">← Return to title</button></section>';
+  }
+
+  function showTutorial() {
+    state.view = 'tutorial';
+    ui.innerHTML = '<section class="paper-panel compact-panel"><p class="eyebrow">FIELD GUIDE</p><h2>Measure with care</h2><p class="panel-copy">Align the sight to each marked elevation, then make one clean ink stroke.</p><button data-action="back">← Return to title</button></section>';
+  }
+
+  function renderGame() {}
+
+  function showMenu() {
+    state.view = 'menu';
+    ui.innerHTML = `
+      <section class="paper-panel menu-panel">
+        <p class="eyebrow">THE CARTOGRAPHER'S FIELD STUDY</p>
+        <h2>Read the height<br><em>between the lines.</em></h2>
+        <p class="panel-copy">A quiet instrument. A careful hand. Four scrolls waiting to be measured.</p>
+        <nav class="menu-actions" aria-label="Main menu">
+          <button class="primary" data-action="play">Begin measuring <span>→</span></button>
+          <button data-action="tutorial">Field guide</button>
+          <button data-action="settings">Settings</button>
+          <button class="quiet" data-action="exit">Leave the atelier</button>
+        </nav>
+        <span class="seal" aria-hidden="true">G<br>1429</span>
+      </section>`;
+  }
+
+  function showSettings() {
+    state.view = 'settings';
+    ui.innerHTML = `
+      <section class="paper-panel compact-panel">
+        <p class="eyebrow">PREFERENCES</p><h2>Atelier settings</h2>
+        <p class="panel-copy">Sound and progress options will be available here.</p>
+        <button data-action="back">← Return to title</button>
+      </section>`;
+  }
+
+  function handleUiClick(event) {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    const action = button.dataset.action;
+    if (action === 'play') startGame();
+    if (action === 'tutorial') showTutorial();
+    if (action === 'settings') showSettings();
+    if (action === 'back') showMenu();
+    if (action === 'exit') {
+      button.textContent = 'You may close this tab';
+      window.setTimeout(() => { if (state.view === 'menu') showMenu(); }, 1800);
+    }
+  }
 
   function resize() {
     const bounds = screen.getBoundingClientRect();
@@ -38,11 +92,13 @@
     state.lastTime = timestamp;
     state.time += delta;
     paintPaper();
+    renderGame();
     requestAnimationFrame(frame);
   }
 
+  ui.addEventListener('click', handleUiClick);
   window.addEventListener('resize', resize);
   resize();
-  state.mode = 'ready';
+  showMenu();
   requestAnimationFrame(frame);
 })();
