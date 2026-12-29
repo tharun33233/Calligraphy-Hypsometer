@@ -4,12 +4,14 @@
   const canvas = document.querySelector('#game');
   const ctx = canvas.getContext('2d');
   const screen = document.querySelector('#screen');
+  const assets = {};
   const state = {
-    width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu',
+    width: 0, height: 0, lastTime: 0, time: 0, mode: 'loading', view: 'menu',
     angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, pointerDragged: false,
     pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: [], timerRemaining: Infinity,
     maxTime: Infinity, combo: 0, maxCombo: 0, score: 0, bestScores: [], unlockedLevels: 1,
-    completedLevels: [], completedShafts: new Set(), progressRecorded: false
+    completedLevels: [], completedShafts: new Set(), progressRecorded: false,
+    soundEnabled: true, soundVolume: 0.35, audioContext: null, effects: []
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
@@ -19,6 +21,20 @@
   ];
 
   function currentLevel() { return levels[state.levelIndex]; }
+  function loadAsset(path) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Unable to load game asset: ' + path));
+      image.src = path;
+    });
+  }
+  function loadAssets() {
+    state.mode = 'loading';
+    state.view = 'loading';
+    ui.innerHTML = '<section class="paper-panel compact-panel"><p class="eyebrow">G1429 · FIELD NOTES</p><h2>Unfurling the scroll…</h2><p class="panel-copy">Preparing the atelier.</p></section>';
+    return loadAsset('assets/atelier-seal.svg').then(image => { assets.seal = image; });
+  }
   function shaftForStep(step, level = currentLevel()) {
     return level.shaftsForSteps ? level.shaftsForSteps[step] : Math.floor(step / Math.ceil(level.angles.length / level.shafts));
   }
@@ -34,6 +50,7 @@
   const ui = document.querySelector('#interface');
 
   function startGame() {
+    playSound('page');
     state.view = 'game';
     state.mode = 'playing';
     state.angle = 42;
@@ -44,11 +61,13 @@
     state.strokeMarks = [];
     state.timerRemaining = currentLevel().time || Infinity;
     state.maxTime = state.timerRemaining;
+    state.lowTimeSounded = false;
     state.combo = 0;
     state.maxCombo = 0;
     state.score = 0;
     state.completedShafts = new Set();
     state.progressRecorded = false;
+    state.effects = [];
     state.view = 'game';
     ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span>SCORE <b id="hud-score">0</b></span><span id="hud-status">READY</span></div>';
   }
@@ -89,13 +108,6 @@
     ctx.beginPath(); ctx.arc(Math.cos(radians) * length, Math.sin(radians) * length, 7, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  if (level.exitRequired && state.step === level.angles.length) {
-    ctx.fillStyle = '#4d7554';
-    ctx.fillRect(w * .86, h * .64, 15, h * .14);
-    ctx.fillStyle = '#f0dfbd';
-    ctx.fillText('EXIT', w * .855, h * .81);
-  }
-
   function renderGame() {
     if (state.view !== 'game') return;
     state.targetAngle = currentLevel().angles[Math.min(state.step, currentLevel().angles.length - 1)];
@@ -190,6 +202,12 @@
         ctx.restore();
       }
     }
+    if (level.exitRequired && state.step === level.angles.length) {
+      ctx.fillStyle = '#4d7554';
+      ctx.fillRect(w * .86, h * .64, 15, h * .14);
+      ctx.fillStyle = '#f0dfbd';
+      ctx.fillText('EXIT', w * .855, h * .81);
+    }
     drawRig();
     ctx.fillStyle = '#664a2f';
     ctx.font = '11px "DM Mono", monospace';
@@ -211,6 +229,7 @@
     ctx.arc(w * .28, h * .75 - 6, 25, -Math.PI * .9, -Math.PI * .42);
     ctx.stroke();
     ctx.fillText('SIGHT ' + Math.round(state.angle) + '°', w * .1, h * .86);
+    renderEffects();
     updateHud();
   }
 
@@ -233,9 +252,24 @@
     if (hud) hud.classList.toggle('low-time', state.timerRemaining <= 15);
   }
 
+  function renderEffects() {
+    state.effects = state.effects.filter(effect => effect.age < effect.duration);
+    for (const effect of state.effects) {
+      const progress = effect.age / effect.duration;
+      ctx.globalAlpha = 1 - progress;
+      ctx.strokeStyle = '#d1a34e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(effect.x, effect.y, 7 + progress * 24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function showGameOver() {
     state.mode = 'game-over';
     state.feedback = 'TIME EXPIRED';
+    playSound('warning');
     ui.insertAdjacentHTML('beforeend', '<section class="paper-panel compact-panel result-panel"><p class="eyebrow">THE INK HAS SET</p><h2>Time is up.</h2><p class="panel-copy">The measurement sequence is unfinished. Reset your instrument and try again.</p><button class="primary" data-action="restart">Retry sequence</button><button data-action="back">Return to title</button></section>');
   }
   function togglePause() {
@@ -243,7 +277,7 @@
       state.mode = 'paused';
       ui.insertAdjacentHTML('beforeend', '<section class="paper-panel compact-panel pause-panel"><p class="eyebrow">THE INK RESTS</p><h2>Paused</h2><p class="panel-copy">Take a breath before the next measure.</p><button class="primary" data-action="resume">Resume</button><button data-action="restart">Restart</button><button data-action="back">Return to title</button></section>');
     } else if (state.mode === 'paused') {
-      state.mode = 'playing';
+      state.mode = 'resumed';
       ui.querySelector('.pause-panel')?.remove();
     }
   }
@@ -283,14 +317,19 @@
     if (currentLevel().hazards && isHazardAtTarget()) {
       state.feedback = 'INK SPILL · WAIT FOR CLEAR';
       state.combo = 0;
+      playSound('warning');
       return;
     }
     if (Math.abs(state.angle - state.targetAngle) > currentLevel().precision) {
       state.feedback = 'SLOPPY STROKE · RE-ALIGN';
       state.combo = 0;
+      playSound('error');
       return;
     }
     state.strokeMarks.push(state.step);
+    const effectY = state.height * (.31 + localStepIndex(state.step) * (.4 / Math.max(stepsForShaft(shaftForStep(state.step)).length - 1, 1)));
+    state.effects.push({ x: shaftPosition(shaftForStep(state.step)), y: effectY, age: 0, duration: .65 });
+    playSound('stroke');
     const accuracyBonus = Math.round((currentLevel().precision - Math.abs(state.angle - state.targetAngle)) * 15);
     state.step++;
     state.combo++;
@@ -332,16 +371,20 @@
   }
 
   function showResults() {
-    state.mode = 'level-complete';
+    const isLast = state.levelIndex === levels.length - 1;
+    state.mode = isLast ? 'victory' : 'level-complete';
     if (!state.progressRecorded) {
+      playSound('win');
       state.progressRecorded = true;
       state.completedLevels[state.levelIndex] = true;
       state.bestScores[state.levelIndex] = Math.max(state.bestScores[state.levelIndex] || 0, state.score);
       state.unlockedLevels = Math.max(state.unlockedLevels, Math.min(levels.length, state.levelIndex + 2));
     }
-    const isLast = state.levelIndex === levels.length - 1;
     const canAdvance = !isLast && state.levelIndex + 1 < state.unlockedLevels;
-    ui.insertAdjacentHTML('beforeend', `<section class="paper-panel compact-panel result-panel"><p class="eyebrow">SCROLL COMPLETE</p><h2>${currentLevel().name}</h2><p class="panel-copy">Every elevation has been recorded with a clean stroke.</p><div class="result-score"><span>SCORE <b>${state.score}</b></span><span>BEST <b>${state.bestScores[state.levelIndex]}</b></span></div><div class="result-score"><span>MEASURES <b>${state.step} / ${currentLevel().angles.length}</b></span><span>BEST CHAIN <b>${state.maxCombo}</b></span></div><button class="primary" data-action="${canAdvance ? 'next' : 'restart'}">${canAdvance ? 'Next Level →' : 'Measure again'}</button><button data-action="back">Return to title</button></section>`);
+    const heading = isLast ? 'The atlas is complete.' : currentLevel().name;
+    const eyebrow = isLast ? 'FINAL VICTORY' : 'SCROLL COMPLETE';
+    const nextLabel = isLast ? 'Begin the final scroll again' : canAdvance ? 'Next Level →' : 'Measure again';
+    ui.insertAdjacentHTML('beforeend', `<section class="paper-panel compact-panel result-panel"><p class="eyebrow">${eyebrow}</p><h2>${heading}</h2><p class="panel-copy">Every elevation has been recorded with a clean stroke.</p><div class="result-score"><span>SCORE <b>${state.score}</b></span><span>BEST <b>${state.bestScores[state.levelIndex]}</b></span></div><div class="result-score"><span>MEASURES <b>${state.step} / ${currentLevel().angles.length}</b></span><span>BEST CHAIN <b>${state.maxCombo}</b></span></div><button class="primary" data-action="${canAdvance ? 'next' : 'restart'}">${nextLabel}</button><button data-action="back">Return to title</button></section>`);
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -383,9 +426,41 @@
     ui.innerHTML = `
       <section class="paper-panel compact-panel">
         <p class="eyebrow">PREFERENCES</p><h2>Atelier settings</h2>
-        <p class="panel-copy">Sound and progress options will be available here.</p>
+        <label class="setting-row"><span>Sound effects</span><input id="sound-enabled" type="checkbox" ${state.soundEnabled ? 'checked' : ''}></label>
+        <label class="setting-row"><span>Volume</span><input id="sound-volume" type="range" min="0" max="1" step=".05" value="${state.soundVolume}"><output id="volume-value">${Math.round(state.soundVolume * 100)}%</output></label>
         <button data-action="back">← Return to title</button>
       </section>`;
+  }
+
+  function playSound(kind) {
+    if (!state.soundEnabled || state.soundVolume <= 0) return;
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    if (!state.audioContext) state.audioContext = new AudioContext();
+    const audio = state.audioContext;
+    if (audio.state === 'suspended') audio.resume().catch(error => console.warn('Audio could not resume:', error));
+    const tones = { page: [330, .14], stroke: [590, .1], warning: [190, .22], error: [145, .16], win: [740, .25] };
+    const [frequency, duration] = tones[kind] || tones.stroke;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    const now = audio.currentTime;
+    oscillator.type = kind === 'warning' || kind === 'error' ? 'triangle' : 'sine';
+    oscillator.frequency.setValueAtTime(frequency, now);
+    gain.gain.setValueAtTime(Math.max(.0001, state.soundVolume * .12), now);
+    gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+  }
+
+  function handleSettingsInput(event) {
+    if (event.target.id === 'sound-enabled') state.soundEnabled = event.target.checked;
+    if (event.target.id === 'sound-volume') {
+      state.soundVolume = Number(event.target.value);
+      const output = document.querySelector('#volume-value');
+      if (output) output.value = Math.round(state.soundVolume * 100) + '%';
+    }
   }
 
   function handleUiClick(event) {
@@ -441,19 +516,40 @@
     const delta = Math.min((timestamp - (state.lastTime || timestamp)) / 1000, .05);
     state.lastTime = timestamp;
     state.time += delta;
+    if (state.mode === 'resumed') state.mode = 'playing';
+    state.effects.forEach(effect => { effect.age += delta; });
     if (state.view === 'game' && state.mode === 'playing' && Number.isFinite(state.timerRemaining)) {
       state.timerRemaining = Math.max(0, state.timerRemaining - delta);
+      if (state.timerRemaining <= 15 && !state.lowTimeSounded) {
+        state.lowTimeSounded = true;
+        playSound('warning');
+      }
       if (state.timerRemaining === 0) showGameOver();
     }
     paintPaper();
+    if (state.view === 'menu') {
+      ctx.globalAlpha = .12 + Math.sin(state.time * .8) * .04;
+      ctx.fillStyle = '#3a271b';
+      ctx.beginPath();
+      ctx.ellipse(state.width * .86, state.height * .18, 12, 8, Math.sin(state.time * .3) * .15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (assets.seal) ctx.drawImage(assets.seal, state.width * .82, state.height * .18, 54, 54);
+    }
     renderGame();
     requestAnimationFrame(frame);
   }
 
   ui.addEventListener('click', handleUiClick);
+  ui.addEventListener('input', handleSettingsInput);
   window.addEventListener('keydown', handleKey);
   window.addEventListener('resize', resize);
   resize();
-  showMenu();
+  loadAssets().then(showMenu).catch(error => {
+    console.error(error);
+    state.mode = 'error';
+    state.view = 'error';
+    ui.innerHTML = '<section class="paper-panel compact-panel"><p class="eyebrow">ATELIER UNAVAILABLE</p><h2>Could not prepare the game.</h2><p class="panel-copy">Check that the local asset files are present, then reload this page.</p></section>';
+  });
   requestAnimationFrame(frame);
 })();

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@500;600;700&display=swap');
-
 :root {
   color-scheme: dark;
   --ink: #342319;
@@ -55,6 +53,10 @@ canvas { display: block; width: 100%; height: 100%; }
 .compact-panel { text-align: center; }
 .compact-panel .panel-copy { margin: 12px auto 20px; }
 .compact-panel button { text-align: center; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0; color: #72573a; font-size: 10px; text-align: left; }
+.setting-row input[type="checkbox"] { accent-color: var(--vermilion); }
+.setting-row input[type="range"] { width: min(150px, 42%); accent-color: var(--vermilion); }
+.setting-row output { min-width: 38px; color: var(--ink); text-align: right; }
 .seal { position: absolute; right: 22px; bottom: 20px; display: grid; place-content: center; width: 42px; height: 42px; border: 1px solid #a63c2680; border-radius: 50%; color: #a63c26; font-size: 9px; line-height: 1.1; text-align: center; transform: rotate(9deg); }
 .guide-panel { width: min(660px, 91%); padding: clamp(20px, 4vw, 36px); }
 .guide-panel h2 { font-size: clamp(25px, 3.3vw, 36px); }
