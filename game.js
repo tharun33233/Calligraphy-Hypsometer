@@ -76,27 +76,45 @@
     ctx.fillRect(0, h * .78, w, h * .22);
     ctx.fillStyle = '#8b6740';
     ctx.fillRect(0, h * .78, w, 2);
-    const shaftX = w * .7;
     ctx.fillStyle = '#e2c99a';
     ctx.fillRect(w * .04, h * .12, w * .92, h * .66);
     ctx.fillStyle = 'rgba(77, 52, 29, .20)';
     ctx.fillRect(w * .04, h * .78, w * .92, h * .22);
     ctx.fillStyle = '#8b6740';
     ctx.fillRect(w * .04, h * .78, w * .92, 2);
-    ctx.fillStyle = 'rgba(89, 61, 36, .12)';
-    ctx.fillRect(shaftX - 40, h * .17, 80, h * .61);
-    ctx.fillStyle = '#86643d';
-    ctx.fillRect(shaftX - 44, h * .17, 4, h * .61);
-    ctx.fillRect(shaftX + 40, h * .17, 4, h * .61);
-    for (let i = 0; i < currentLevel().angles.length; i++) {
-      const markerY = h * (.31 + i * .12);
-      ctx.strokeStyle = i < state.step ? '#4d7554' : i === state.step ? '#a63c26' : '#9d7a4c';
-      ctx.lineWidth = i === state.step % 4 ? 3 : 1;
-      ctx.beginPath(); ctx.moveTo(shaftX - 31, markerY); ctx.lineTo(shaftX + 31, markerY); ctx.stroke();
-      if (i < state.step) {
-        ctx.strokeStyle = '#456c4b';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(shaftX - 25, markerY - 5); ctx.lineTo(shaftX + 24, markerY + 5); ctx.stroke();
+    const level = currentLevel();
+    const shaftPositions = [];
+    for (let s = 0; s < level.shafts; s++) {
+      const shaftX = level.shafts === 1 ? w * .7 : w * (.59 + s * .18);
+      shaftPositions.push(shaftX);
+      ctx.fillStyle = s === state.shaft % level.shafts ? 'rgba(89, 61, 36, .16)' : 'rgba(89, 61, 36, .08)';
+      ctx.fillRect(shaftX - 32, h * .17, 64, h * .61);
+      ctx.fillStyle = '#86643d';
+      ctx.fillRect(shaftX - 36, h * .17, 4, h * .61);
+      ctx.fillRect(shaftX + 32, h * .17, 4, h * .61);
+      const stepsPerShaft = Math.ceil(level.angles.length / level.shafts);
+      for (let i = 0; i < stepsPerShaft; i++) {
+        const index = s * stepsPerShaft + i;
+        if (index >= level.angles.length) continue;
+        const markerY = h * (.31 + i * (.4 / Math.max(stepsPerShaft - 1, 1)));
+        ctx.strokeStyle = index < state.step ? '#4d7554' : index === state.step && s === state.shaft % level.shafts ? '#a63c26' : '#9d7a4c';
+        ctx.lineWidth = index === state.step ? 3 : 1;
+        ctx.beginPath(); ctx.moveTo(shaftX - 24, markerY); ctx.lineTo(shaftX + 24, markerY); ctx.stroke();
+        if (index < state.step) {
+          ctx.strokeStyle = '#456c4b';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(shaftX - 19, markerY - 4); ctx.lineTo(shaftX + 18, markerY + 4); ctx.stroke();
+        }
+      }
+    }
+    if (state.levelIndex >= 1) {
+      ctx.strokeStyle = '#8d6840';
+      ctx.lineWidth = 6;
+      for (let shelf = 0; shelf < 3; shelf++) {
+        const shelfY = h * (.2 + shelf * .22);
+        ctx.beginPath(); ctx.moveTo(w * .09, shelfY); ctx.lineTo(w * .48, shelfY); ctx.stroke();
+        ctx.fillStyle = '#c9a974';
+        ctx.fillRect(w * (.1 + shelf * .09), shelfY - 27, w * .07, 23);
       }
     }
     drawRig();
@@ -106,10 +124,12 @@
     ctx.font = '600 16px "Playfair Display", Georgia, serif';
     ctx.fillText(currentLevel().name, w * .07, h * .09);
     ctx.font = '11px "DM Mono", monospace';
-    ctx.fillText('PRACTICE SHAFT · NO SPILLS', shaftX - 78, h * .13);
+    ctx.fillText(level.hazards ? 'INK WORKSHOP · WATCH THE BLOTTING' : 'PRACTICE SHAFT · NO SPILLS', shaftPositions[state.shaft % level.shafts] - 78, h * .13);
     ctx.fillStyle = '#a63c26';
     ctx.font = '10px "DM Mono", monospace';
-    ctx.fillText('TARGET ' + state.targetAngle + '°', shaftX + 52, h * (.31 + Math.min(state.step, 3) * .12) + 4);
+    const activeLocalStep = state.step % Math.ceil(level.angles.length / level.shafts);
+    const targetY = h * (.31 + activeLocalStep * (.4 / Math.max(Math.ceil(level.angles.length / level.shafts) - 1, 1)));
+    ctx.fillText('TARGET ' + state.targetAngle + '°', shaftPositions[state.shaft % level.shafts] + 42, targetY + 4);
     ctx.strokeStyle = Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? '#4d7554' : '#a63c26';
     ctx.lineWidth = 2;
     ctx.beginPath();
