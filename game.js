@@ -6,8 +6,13 @@
   const screen = document.querySelector('#screen');
   const state = {
     width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu',
-    angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, feedback: ''
+    angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, feedback: '', levelIndex: 0
   };
+  const levels = [
+    { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false }
+  ];
+
+  function currentLevel() { return levels[state.levelIndex]; }
   const ui = document.querySelector('#interface');
 
   function startGame() {
@@ -68,12 +73,18 @@
     ctx.fillStyle = '#8b6740';
     ctx.fillRect(0, h * .78, w, 2);
     const shaftX = w * .7;
+    ctx.fillStyle = '#e2c99a';
+    ctx.fillRect(w * .04, h * .12, w * .92, h * .66);
+    ctx.fillStyle = 'rgba(77, 52, 29, .20)';
+    ctx.fillRect(w * .04, h * .78, w * .92, h * .22);
+    ctx.fillStyle = '#8b6740';
+    ctx.fillRect(w * .04, h * .78, w * .92, 2);
     ctx.fillStyle = 'rgba(89, 61, 36, .12)';
     ctx.fillRect(shaftX - 40, h * .17, 80, h * .61);
     ctx.fillStyle = '#86643d';
     ctx.fillRect(shaftX - 44, h * .17, 4, h * .61);
     ctx.fillRect(shaftX + 40, h * .17, 4, h * .61);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < currentLevel().angles.length; i++) {
       const markerY = h * (.31 + i * .12);
       ctx.strokeStyle = i === state.step % 4 ? '#a63c26' : '#9d7a4c';
       ctx.lineWidth = i === state.step % 4 ? 3 : 1;
@@ -82,7 +93,11 @@
     drawRig();
     ctx.fillStyle = '#664a2f';
     ctx.font = '11px "DM Mono", monospace';
-    ctx.fillText('PRACTICE SHAFT', shaftX - 47, h * .13);
+    ctx.fillStyle = '#4f3924';
+    ctx.font = '600 16px "Playfair Display", Georgia, serif';
+    ctx.fillText(currentLevel().name, w * .07, h * .09);
+    ctx.font = '11px "DM Mono", monospace';
+    ctx.fillText('PRACTICE SHAFT · NO SPILLS', shaftX - 78, h * .13);
     ctx.fillText('SIGHT ' + Math.round(state.angle) + '°', w * .1, h * .86);
     updateHud();
   }
