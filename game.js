@@ -7,7 +7,8 @@
   const state = {
     width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu',
     angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, pointerDragged: false,
-    pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: [], timerRemaining: Infinity
+    pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: [], timerRemaining: Infinity,
+    maxTime: Infinity, combo: 0, maxCombo: 0
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
@@ -27,6 +28,9 @@
     state.feedback = '';
     state.strokeMarks = [];
     state.timerRemaining = currentLevel().time || Infinity;
+    state.maxTime = state.timerRemaining;
+    state.combo = 0;
+    state.maxCombo = 0;
     state.view = 'game';
     ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span id="hud-status">READY</span></div>';
   }
@@ -159,11 +163,13 @@
     const status = document.querySelector('#hud-status');
     const aim = document.querySelector('#aim-readout');
     const timer = document.querySelector('#hud-time');
+    const combo = document.querySelector('#hud-combo');
     if (progress) progress.textContent = Math.min(state.step, currentLevel().angles.length) + ' / ' + currentLevel().angles.length;
     if (shaft) shaft.textContent = String(state.shaft + 1).padStart(2, '0');
     if (status) status.textContent = state.feedback || (Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? 'ALIGNED' : 'ALIGN SIGHT');
     if (aim) aim.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
     if (timer) timer.textContent = Number.isFinite(state.timerRemaining) ? Math.ceil(state.timerRemaining) + 's' : '∞';
+    if (combo) combo.textContent = String(state.combo);
     const hud = document.querySelector('.hud');
     if (hud) hud.classList.toggle('low-time', state.timerRemaining <= 15);
   }
@@ -211,14 +217,21 @@
     state.targetAngle = steps[state.step];
     if (currentLevel().hazards && isHazardAtTarget()) {
       state.feedback = 'INK SPILL · WAIT FOR CLEAR';
+      state.combo = 0;
       return;
     }
     if (Math.abs(state.angle - state.targetAngle) > currentLevel().precision) {
       state.feedback = 'SLOPPY STROKE · RE-ALIGN';
+      state.combo = 0;
       return;
     }
     state.strokeMarks.push(state.step);
     state.step++;
+    state.combo++;
+    state.maxCombo = Math.max(state.maxCombo, state.combo);
+    if (Number.isFinite(state.timerRemaining)) {
+      state.timerRemaining = Math.min(state.maxTime + 20, state.timerRemaining + 4);
+    }
     state.feedback = 'CLEAN STROKE · RECORDED';
     if (state.step === steps.length) showResults();
   }
