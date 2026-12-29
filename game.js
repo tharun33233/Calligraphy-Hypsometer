@@ -12,11 +12,20 @@
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
-    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], time: 75, precision: 5, hazards: true, exitRequired: true },
-    { name: 'Illuminated Scroll Archive', shafts: 3, angles: [38, 58, 31, 65, 44, 27, 52, 36, 61], time: 120, precision: 3, hazards: true }
+    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], shaftsForSteps: [0, 0, 0, 1, 1, 1], time: 75, precision: 5, hazards: true, exitRequired: true },
+    { name: 'Illuminated Scroll Archive', shafts: 3, angles: [38, 58, 31, 65, 44, 27, 52, 36, 61], shaftsForSteps: [0, 1, 2, 0, 1, 2, 0, 1, 2], time: 120, precision: 3, hazards: true }
   ];
 
   function currentLevel() { return levels[state.levelIndex]; }
+  function shaftForStep(step, level = currentLevel()) {
+    return level.shaftsForSteps ? level.shaftsForSteps[step] : Math.floor(step / Math.ceil(level.angles.length / level.shafts));
+  }
+  function stepsForShaft(shaft, level = currentLevel()) {
+    return level.angles.map((_, index) => index).filter(index => shaftForStep(index, level) === shaft);
+  }
+  function localStepIndex(step, level = currentLevel()) {
+    return stepsForShaft(shaftForStep(step, level), level).indexOf(step);
+  }
   function shaftPosition(index, level = currentLevel()) {
     return level.shafts === 1 ? state.width * .7 : state.width * (.54 + index * (.34 / (level.shafts - 1)));
   }
@@ -108,11 +117,11 @@
       ctx.fillRect(shaftX - 36, h * .17, 4, h * .61);
       ctx.fillRect(shaftX + 32, h * .17, 4, h * .61);
       const stepsPerShaft = Math.ceil(level.angles.length / level.shafts);
-      for (let i = 0; i < stepsPerShaft; i++) {
-        const index = s * stepsPerShaft + i;
-        if (index >= level.angles.length) continue;
-        const markerY = h * (.31 + i * (.4 / Math.max(stepsPerShaft - 1, 1)));
-        ctx.strokeStyle = index < state.step ? '#4d7554' : index === state.step && s === state.shaft % level.shafts ? '#a63c26' : '#9d7a4c';
+      const shaftSteps = stepsForShaft(s, level);
+      for (let i = 0; i < shaftSteps.length; i++) {
+        const index = shaftSteps[i];
+        const markerY = h * (.31 + i * (.4 / Math.max(shaftSteps.length - 1, 1)));
+        ctx.strokeStyle = index < state.step ? '#4d7554' : index === state.step && s === shaftForStep(state.step, level) ? '#a63c26' : '#9d7a4c';
         ctx.lineWidth = index === state.step ? 3 : 1;
         ctx.beginPath(); ctx.moveTo(shaftX - 24, markerY); ctx.lineTo(shaftX + 24, markerY); ctx.stroke();
         if (index < state.step) {
@@ -167,9 +176,11 @@
     ctx.fillText(level.hazards ? 'INK WORKSHOP · WATCH THE BLOTTING' : 'PRACTICE SHAFT · NO SPILLS', shaftPositions[state.shaft % level.shafts] - 78, h * .13);
     ctx.fillStyle = '#a63c26';
     ctx.font = '10px "DM Mono", monospace';
-    const activeLocalStep = state.step % Math.ceil(level.angles.length / level.shafts);
-    const targetY = h * (.31 + activeLocalStep * (.4 / Math.max(Math.ceil(level.angles.length / level.shafts) - 1, 1)));
-    ctx.fillText('TARGET ' + state.targetAngle + '°', shaftPositions[state.shaft % level.shafts] + 42, targetY + 4);
+    const requiredShaft = shaftForStep(Math.min(state.step, level.angles.length - 1), level);
+    const activeSteps = stepsForShaft(requiredShaft, level);
+    const activeLocalStep = localStepIndex(Math.min(state.step, level.angles.length - 1), level);
+    const targetY = h * (.31 + activeLocalStep * (.4 / Math.max(activeSteps.length - 1, 1)));
+    ctx.fillText('TARGET ' + state.targetAngle + '°', shaftPositions[requiredShaft] + 42, targetY + 4);
     ctx.strokeStyle = Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? '#4d7554' : '#a63c26';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -218,7 +229,8 @@
     if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') { state.angle = Math.max(10, state.angle - 1.5); state.feedback = ''; }
     if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') { state.angle = Math.min(80, state.angle + 1.5); state.feedback = ''; }
     if (event.key === 'ArrowUp') state.shaft = Math.max(0, state.shaft - 1);
-    if (event.key === 'ArrowDown') state.shaft++;
+    if (event.key === 'ArrowDown') state.shaft = Math.min(currentLevel().shafts - 1, state.shaft + 1);
+    if (/^[1-4]$/.test(event.key)) state.shaft = Math.min(currentLevel().shafts - 1, Number(event.key) - 1);
     if (event.code === 'Space') { event.preventDefault(); attemptMeasurement(); }
     if (event.key.toLowerCase() === 'r') startGame();
     const readout = document.querySelector('#aim-readout');
@@ -237,6 +249,11 @@
     const steps = currentLevel().angles;
     if (state.step >= steps.length) return;
     state.targetAngle = steps[state.step];
+    if (state.shaft !== shaftForStep(state.step)) {
+      state.feedback = 'SWITCH TO SHAFT ' + String(shaftForStep(state.step) + 1).padStart(2, '0');
+      state.combo = 0;
+      return;
+    }
     if (currentLevel().hazards && isHazardAtTarget()) {
       state.feedback = 'INK SPILL · WAIT FOR CLEAR';
       state.combo = 0;
@@ -268,7 +285,7 @@
 
   function hazardPosition() {
     const level = currentLevel();
-    const index = state.shaft % level.shafts;
+    const index = shaftForStep(Math.min(state.step, level.angles.length - 1), level);
     const x = shaftPosition(index, level);
     const y = state.height * (.47 + Math.sin(state.time * 1.35 + index * 1.4) * .16);
     return { x, y };
@@ -276,10 +293,9 @@
 
   function isHazardAtTarget() {
     const hazard = hazardPosition();
-    const stepsPerShaft = Math.ceil(currentLevel().angles.length / currentLevel().shafts);
-    const localStep = state.step % stepsPerShaft;
-    const targetY = state.height * (.31 + localStep * (.4 / Math.max(stepsPerShaft - 1, 1)));
-    const targetX = shaftPosition(state.shaft % currentLevel().shafts);
+    const requiredShaft = shaftForStep(Math.min(state.step, currentLevel().angles.length - 1));
+    const targetY = state.height * (.31 + localStepIndex(Math.min(state.step, currentLevel().angles.length - 1)) * (.4 / Math.max(stepsForShaft(requiredShaft).length - 1, 1)));
+    const targetX = shaftPosition(requiredShaft);
     return Math.hypot(hazard.x - targetX, hazard.y - targetY) < 28;
   }
 
