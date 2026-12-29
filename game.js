@@ -7,7 +7,7 @@
   const state = {
     width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu',
     angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, pointerDragged: false,
-    pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: []
+    pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: [], timerRemaining: Infinity
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
@@ -26,6 +26,7 @@
     state.shaft = 0;
     state.feedback = '';
     state.strokeMarks = [];
+    state.timerRemaining = currentLevel().time || Infinity;
     state.view = 'game';
     ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span id="hud-status">READY</span></div>';
   }
@@ -144,10 +145,20 @@
     const shaft = document.querySelector('#hud-shaft');
     const status = document.querySelector('#hud-status');
     const aim = document.querySelector('#aim-readout');
+    const timer = document.querySelector('#hud-time');
     if (progress) progress.textContent = Math.min(state.step, currentLevel().angles.length) + ' / ' + currentLevel().angles.length;
     if (shaft) shaft.textContent = String(state.shaft + 1).padStart(2, '0');
     if (status) status.textContent = state.feedback || (Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? 'ALIGNED' : 'ALIGN SIGHT');
     if (aim) aim.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
+    if (timer) timer.textContent = Number.isFinite(state.timerRemaining) ? Math.ceil(state.timerRemaining) + 's' : '∞';
+    const hud = document.querySelector('.hud');
+    if (hud) hud.classList.toggle('low-time', state.timerRemaining <= 15);
+  }
+
+  function showGameOver() {
+    state.mode = 'game-over';
+    state.feedback = 'TIME EXPIRED';
+    ui.insertAdjacentHTML('beforeend', '<section class="paper-panel compact-panel result-panel"><p class="eyebrow">THE INK HAS SET</p><h2>Time is up.</h2><p class="panel-copy">The measurement sequence is unfinished. Reset your instrument and try again.</p><button class="primary" data-action="restart">Retry sequence</button><button data-action="back">Return to title</button></section>');
   }
   function togglePause() {
     if (state.mode === 'playing') {
@@ -297,6 +308,10 @@
     const delta = Math.min((timestamp - (state.lastTime || timestamp)) / 1000, .05);
     state.lastTime = timestamp;
     state.time += delta;
+    if (state.view === 'game' && state.mode === 'playing' && Number.isFinite(state.timerRemaining)) {
+      state.timerRemaining = Math.max(0, state.timerRemaining - delta);
+      if (state.timerRemaining === 0) showGameOver();
+    }
     paintPaper();
     renderGame();
     requestAnimationFrame(frame);

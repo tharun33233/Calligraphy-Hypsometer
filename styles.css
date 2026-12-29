@@ -32,6 +32,9 @@ canvas { display: block; width: 100%; height: 100%; }
 .hud span { white-space: nowrap; }
 .hud b { color: #38281b; font-weight: 500; }
 #hud-status { color: #a63c26; }
+.hud.low-time { border-color: #a63c26; animation: time-warning .8s ease-in-out infinite alternate; }
+.hud.low-time #hud-time { color: #a63c26; }
+@keyframes time-warning { to { box-shadow: 0 0 0 3px #a63c2624; } }
 .pause-panel { z-index: 2; }
 .pause-panel button { width: 100%; margin-top: 7px; text-align: center; }
 .result-panel { z-index: 3; }
