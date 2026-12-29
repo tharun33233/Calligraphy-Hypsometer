@@ -12,10 +12,12 @@ Open `index.html` in a modern browser. Progress, best scores, unlocked scrolls, 
 - **↑ / ↓** or **1–4**: choose a vertical shaft
 - **Space** or a canvas click: make a measurement stroke
 - **Esc**: pause or resume
+- **H** or the **Guide** button: show or hide contextual player assistance
 - **R**: restart the current scroll
 - **Mouse**: drag across the canvas to adjust the sight
 
 Match the marked angle, select the indicated shaft, wait for a moving ink blot to clear the target, then make one clean stroke. Clean chains add score and extend timed levels.
+The in-game field companion gives step-specific angle and shaft directions, points out when an ink blot is blocking the target, and explains how to finish each scroll.
 
 ## Scrolls
 

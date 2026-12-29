@@ -11,13 +11,14 @@
     pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: [], timerRemaining: Infinity,
     maxTime: Infinity, combo: 0, maxCombo: 0, score: 0, bestScores: [], unlockedLevels: 1,
     completedLevels: [], completedShafts: new Set(), progressRecorded: false,
-    soundEnabled: true, soundVolume: 0.35, audioContext: null, effects: [], saveNotice: ''
+    soundEnabled: true, soundVolume: 0.35, audioContext: null, effects: [], saveNotice: '',
+    guideOpen: true, guideCache: ''
   };
   const levels = [
-    { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
-    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], shaftsForSteps: [0, 0, 0, 1, 1, 1], time: 75, precision: 5, hazards: true, exitRequired: true },
-    { name: 'Illuminated Scroll Archive', shafts: 3, angles: [38, 58, 31, 65, 44, 27, 52, 36, 61], shaftsForSteps: [0, 1, 2, 0, 1, 2, 0, 1, 2], time: 120, precision: 3, hazards: true },
-    { name: 'Grand Calligraphy Atelier', shafts: 4, angles: [37, 61, 29, 54, 42, 68, 33, 57, 25, 49, 64, 35], shaftsForSteps: [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3], time: 150, precision: 2, hazards: true, exitRequired: true, masterTrial: true }
+    { name: 'Parchment Practice Studio', objective: 'Practice 4 marked elevations. This room has no clock or ink hazards.', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
+    { name: 'Blotting Ink Workshop', objective: 'Record 6 elevations across 2 shafts, then enter the unlocked exit.', shafts: 2, angles: [40, 55, 33, 62, 47, 29], shaftsForSteps: [0, 0, 0, 1, 1, 1], time: 75, precision: 5, hazards: true, exitRequired: true },
+    { name: 'Illuminated Scroll Archive', objective: 'Follow 9 targets across 3 shafts within a ±3° alignment window.', shafts: 3, angles: [38, 58, 31, 65, 44, 27, 52, 36, 61], shaftsForSteps: [0, 1, 2, 0, 1, 2, 0, 1, 2], time: 120, precision: 3, hazards: true },
+    { name: 'Grand Calligraphy Atelier', objective: 'Record 12 targets across 4 shafts within ±2°, then enter the exit.', shafts: 4, angles: [37, 61, 29, 54, 42, 68, 33, 57, 25, 49, 64, 35], shaftsForSteps: [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3], time: 150, precision: 2, hazards: true, exitRequired: true, masterTrial: true }
   ];
 
   function currentLevel() { return levels[state.levelIndex]; }
@@ -104,7 +105,9 @@
     state.progressRecorded = false;
     state.effects = [];
     state.view = 'game';
-    ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span>SCORE <b id="hud-score">0</b></span><span id="hud-status">READY</span></div>';
+    state.guideOpen = true;
+    state.guideCache = '';
+    ui.innerHTML = '<div class="game-tools"><button data-action="guide" id="guide-toggle" aria-pressed="true">Guide</button><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><aside class="player-guide" id="player-guide" aria-live="polite"><div class="player-guide-head"><span>FIELD COMPANION</span><button data-action="guide" id="guide-hide" aria-label="Hide player guide">×</button></div><small id="guide-objective"></small><b id="guide-step">NEXT MEASURE</b><p id="guide-message"></p><small id="guide-tip"></small></aside><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span>SCORE <b id="hud-score">0</b></span><span id="hud-status">READY</span></div>';
   }
 
   function showTutorial() {
@@ -285,6 +288,70 @@
     if (score) score.textContent = String(state.score);
     const hud = document.querySelector('.hud');
     if (hud) hud.classList.toggle('low-time', state.timerRemaining <= 15);
+    updatePlayerGuide();
+  }
+
+  function updatePlayerGuide() {
+    const panel = document.querySelector('#player-guide');
+    const toggle = document.querySelector('#guide-toggle');
+    if (!panel) return;
+    panel.hidden = !state.guideOpen;
+    if (toggle) toggle.setAttribute('aria-pressed', String(state.guideOpen));
+    if (!state.guideOpen) return;
+
+    const level = currentLevel();
+    const total = level.angles.length;
+    let phase;
+    let message;
+    let tip;
+    if (state.step >= total) {
+      phase = 'MEASUREMENTS COMPLETE';
+      message = level.exitRequired
+        ? 'All marks are recorded. Select “Enter the exit” to finish this scroll.'
+        : 'All marks are recorded. Your results are ready.';
+      tip = 'You can still pause or restart from the controls above.';
+    } else {
+      const step = state.step;
+      const requiredShaft = shaftForStep(step, level);
+      const target = level.angles[step];
+      const difference = Math.abs(state.angle - target);
+      phase = 'STEP ' + (step + 1) + ' OF ' + total + ' · SHAFT ' + (requiredShaft + 1);
+      if (state.shaft !== requiredShaft) {
+        message = 'Switch to shaft ' + (requiredShaft + 1) + ' to reach this mark. Use ↑ / ↓ or press ' + (requiredShaft + 1) + '.';
+        tip = 'Each shaft has its own sequence; follow the highlighted target.';
+      } else if (level.hazards && isHazardAtTarget()) {
+        message = 'A moving ink blot is covering the target. Wait for it to clear; your progress is safe.';
+        tip = 'Watch the dashed warning ring, then make the stroke when it moves away.';
+      } else if (difference > level.precision) {
+        message = 'Align the sight to ' + target + '°. You are at ' + Math.round(state.angle) + '°; get within ±' + level.precision + '°.';
+        tip = 'Tap ← / → or A / D to adjust, or drag across the canvas.';
+      } else {
+        message = 'Aligned at ' + Math.round(state.angle) + '°. Make one clean stroke to record this elevation.';
+        tip = 'Press Space or click the canvas. A clean chain adds score and time.';
+      }
+      if (Number.isFinite(state.timerRemaining) && state.timerRemaining <= 15) {
+        tip = 'Low time: prioritize the marked angle. Each clean stroke restores 4 seconds.';
+      }
+    }
+
+    const stepLabel = document.querySelector('#guide-step');
+    const messageLabel = document.querySelector('#guide-message');
+    const tipLabel = document.querySelector('#guide-tip');
+    const objective = level.objective;
+    const content = objective + '|' + phase + '|' + message + '|' + tip;
+    if (content !== state.guideCache) {
+      state.guideCache = content;
+      const objectiveLabel = document.querySelector('#guide-objective');
+      if (stepLabel) stepLabel.textContent = phase;
+      if (messageLabel) messageLabel.textContent = message;
+      if (tipLabel) tipLabel.textContent = tip;
+      if (objectiveLabel) objectiveLabel.textContent = objective;
+    }
+  }
+
+  function togglePlayerGuide() {
+    state.guideOpen = !state.guideOpen;
+    updatePlayerGuide();
   }
 
   function renderEffects() {
@@ -321,6 +388,8 @@
     if (event.key === 'Escape') { togglePause(); return; }
     if (event.repeat && event.code === 'Space') return;
     if (state.view !== 'game' || state.mode !== 'playing') return;
+    if (event.key.toLowerCase() === 'h') { togglePlayerGuide(); return; }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) event.preventDefault();
     if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') { state.angle = Math.max(10, state.angle - 1.5); state.feedback = ''; }
     if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') { state.angle = Math.min(80, state.angle + 1.5); state.feedback = ''; }
     if (event.key === 'ArrowUp') state.shaft = Math.max(0, state.shaft - 1);
@@ -524,6 +593,7 @@
     if (action === 'back') showMenu();
     if (action === 'pause') togglePause();
     if (action === 'resume') togglePause();
+    if (action === 'guide') togglePlayerGuide();
     if (action === 'restart') startGame();
     if (action === 'next') {
       state.levelIndex = Math.min(state.levelIndex + 1, levels.length - 1);
