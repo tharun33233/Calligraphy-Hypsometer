@@ -13,7 +13,8 @@
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
     { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], shaftsForSteps: [0, 0, 0, 1, 1, 1], time: 75, precision: 5, hazards: true, exitRequired: true },
-    { name: 'Illuminated Scroll Archive', shafts: 3, angles: [38, 58, 31, 65, 44, 27, 52, 36, 61], shaftsForSteps: [0, 1, 2, 0, 1, 2, 0, 1, 2], time: 120, precision: 3, hazards: true }
+    { name: 'Illuminated Scroll Archive', shafts: 3, angles: [38, 58, 31, 65, 44, 27, 52, 36, 61], shaftsForSteps: [0, 1, 2, 0, 1, 2, 0, 1, 2], time: 120, precision: 3, hazards: true },
+    { name: 'Grand Calligraphy Atelier', shafts: 4, angles: [37, 61, 29, 54, 42, 68, 33, 57, 25, 49, 64, 35], shaftsForSteps: [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3], time: 150, precision: 2, hazards: true, exitRequired: true }
   ];
 
   function currentLevel() { return levels[state.levelIndex]; }
@@ -152,6 +153,19 @@
       ctx.fillStyle = '#71502c';
       ctx.font = '9px "DM Mono", monospace';
       ctx.fillText('MASTER SIGHT', w * .23, h * .69);
+    }
+    if (state.levelIndex >= 3) {
+      ctx.strokeStyle = '#b58a4d';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(w * .43, h * .49, 39, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(w * .43, h * .49, 30, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#a63c26';
+      ctx.beginPath(); ctx.arc(w * .43, h * .49, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#63462a';
+      ctx.font = '9px "DM Mono", monospace';
+      ctx.fillText('MASTER STATION', w * .385, h * .59);
+      ctx.fillStyle = 'rgba(68, 45, 28, .12)';
+      ctx.fillRect(w * .05, h * .22, w * .9, 3);
     }
     if (level.hazards) {
       for (let shaft = 0; shaft < level.shafts; shaft++) {
