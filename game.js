@@ -118,6 +118,19 @@
         ctx.fillRect(w * (.1 + shelf * .09), shelfY - 27, w * .07, 23);
       }
     }
+    if (level.hazards) {
+      const hazard = hazardPosition();
+      ctx.save();
+      ctx.strokeStyle = '#a63c2680';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(hazard.x, hazard.y, 22, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#302019';
+      ctx.beginPath(); ctx.ellipse(hazard.x, hazard.y, 13, 17, .15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hazard.x + 8, hazard.y + 13, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     drawRig();
     ctx.fillStyle = '#664a2f';
     ctx.font = '11px "DM Mono", monospace';
@@ -196,6 +209,10 @@
     const steps = currentLevel().angles;
     if (state.step >= steps.length) return;
     state.targetAngle = steps[state.step];
+    if (currentLevel().hazards && isHazardAtTarget()) {
+      state.feedback = 'INK SPILL · WAIT FOR CLEAR';
+      return;
+    }
     if (Math.abs(state.angle - state.targetAngle) > currentLevel().precision) {
       state.feedback = 'SLOPPY STROKE · RE-ALIGN';
       return;
@@ -204,6 +221,23 @@
     state.step++;
     state.feedback = 'CLEAN STROKE · RECORDED';
     if (state.step === steps.length) showResults();
+  }
+
+  function hazardPosition() {
+    const level = currentLevel();
+    const index = state.shaft % level.shafts;
+    const x = level.shafts === 1 ? state.width * .7 : state.width * (.59 + index * .18);
+    const y = state.height * (.47 + Math.sin(state.time * 1.35 + index * 1.4) * .16);
+    return { x, y };
+  }
+
+  function isHazardAtTarget() {
+    const hazard = hazardPosition();
+    const stepsPerShaft = Math.ceil(currentLevel().angles.length / currentLevel().shafts);
+    const localStep = state.step % stepsPerShaft;
+    const targetY = state.height * (.31 + localStep * (.4 / Math.max(stepsPerShaft - 1, 1)));
+    const targetX = currentLevel().shafts === 1 ? state.width * .7 : state.width * (.59 + (state.shaft % currentLevel().shafts) * .18);
+    return Math.hypot(hazard.x - targetX, hazard.y - targetY) < 28;
   }
 
   function showResults() {
