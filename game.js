@@ -12,10 +12,14 @@
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
-    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], time: 75, precision: 5, hazards: true, exitRequired: true }
+    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], time: 75, precision: 5, hazards: true, exitRequired: true },
+    { name: 'Illuminated Scroll Archive', shafts: 3, angles: [38, 58, 31, 65, 44, 27, 52, 36, 61], time: 120, precision: 3, hazards: true }
   ];
 
   function currentLevel() { return levels[state.levelIndex]; }
+  function shaftPosition(index, level = currentLevel()) {
+    return level.shafts === 1 ? state.width * .7 : state.width * (.54 + index * (.34 / (level.shafts - 1)));
+  }
   const ui = document.querySelector('#interface');
 
   function startGame() {
@@ -96,7 +100,7 @@
     const level = currentLevel();
     const shaftPositions = [];
     for (let s = 0; s < level.shafts; s++) {
-      const shaftX = level.shafts === 1 ? w * .7 : w * (.59 + s * .18);
+      const shaftX = shaftPosition(s, level);
       shaftPositions.push(shaftX);
       ctx.fillStyle = s === state.shaft % level.shafts ? 'rgba(89, 61, 36, .16)' : 'rgba(89, 61, 36, .08)';
       ctx.fillRect(shaftX - 32, h * .17, 64, h * .61);
@@ -127,6 +131,18 @@
         ctx.fillStyle = '#c9a974';
         ctx.fillRect(w * (.1 + shelf * .09), shelfY - 27, w * .07, 23);
       }
+    }
+    if (state.levelIndex >= 2) {
+      ctx.fillStyle = 'rgba(64, 105, 88, .18)';
+      ctx.fillRect(w * .05, h * .72, w * .9, h * .035);
+      ctx.fillStyle = '#d1ac61';
+      ctx.shadowColor = '#f3d37e';
+      ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(w * .28, h * .75, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#71502c';
+      ctx.font = '9px "DM Mono", monospace';
+      ctx.fillText('MASTER SIGHT', w * .23, h * .69);
     }
     if (level.hazards) {
       const hazard = hazardPosition();
@@ -253,7 +269,7 @@
   function hazardPosition() {
     const level = currentLevel();
     const index = state.shaft % level.shafts;
-    const x = level.shafts === 1 ? state.width * .7 : state.width * (.59 + index * .18);
+    const x = shaftPosition(index, level);
     const y = state.height * (.47 + Math.sin(state.time * 1.35 + index * 1.4) * .16);
     return { x, y };
   }
@@ -263,7 +279,7 @@
     const stepsPerShaft = Math.ceil(currentLevel().angles.length / currentLevel().shafts);
     const localStep = state.step % stepsPerShaft;
     const targetY = state.height * (.31 + localStep * (.4 / Math.max(stepsPerShaft - 1, 1)));
-    const targetX = currentLevel().shafts === 1 ? state.width * .7 : state.width * (.59 + (state.shaft % currentLevel().shafts) * .18);
+    const targetX = shaftPosition(state.shaft % currentLevel().shafts);
     return Math.hypot(hazard.x - targetX, hazard.y - targetY) < 28;
   }
 
