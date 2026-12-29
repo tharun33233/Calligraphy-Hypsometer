@@ -10,7 +10,8 @@
     pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: []
   };
   const levels = [
-    { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false }
+    { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
+    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], time: 75, precision: 5, hazards: true }
   ];
 
   function currentLevel() { return levels[state.levelIndex]; }
@@ -123,7 +124,7 @@
     const shaft = document.querySelector('#hud-shaft');
     const status = document.querySelector('#hud-status');
     const aim = document.querySelector('#aim-readout');
-    if (progress) progress.textContent = Math.min(state.step, 4) + ' / 4';
+    if (progress) progress.textContent = Math.min(state.step, currentLevel().angles.length) + ' / ' + currentLevel().angles.length;
     if (shaft) shaft.textContent = String(state.shaft + 1).padStart(2, '0');
     if (status) status.textContent = state.feedback || (Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? 'ALIGNED' : 'ALIGN SIGHT');
     if (aim) aim.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
@@ -171,6 +172,13 @@
     state.strokeMarks.push(state.step);
     state.step++;
     state.feedback = 'CLEAN STROKE · RECORDED';
+    if (state.step === steps.length) showResults();
+  }
+
+  function showResults() {
+    state.mode = 'level-complete';
+    const isLast = state.levelIndex === levels.length - 1;
+    ui.insertAdjacentHTML('beforeend', `<section class="paper-panel compact-panel result-panel"><p class="eyebrow">SCROLL COMPLETE</p><h2>${currentLevel().name}</h2><p class="panel-copy">Every elevation has been recorded with a clean stroke.</p><div class="result-score">MEASURES <b>${state.step} / ${currentLevel().angles.length}</b></div><button class="primary" data-action="${isLast ? 'restart' : 'next'}">${isLast ? 'Measure again' : 'Next Level →'}</button><button data-action="back">Return to title</button></section>`);
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -228,6 +236,10 @@
     if (action === 'pause') togglePause();
     if (action === 'resume') togglePause();
     if (action === 'restart') startGame();
+    if (action === 'next') {
+      state.levelIndex = Math.min(state.levelIndex + 1, levels.length - 1);
+      startGame();
+    }
     if (action === 'exit') {
       button.textContent = 'You may close this tab';
       window.setTimeout(() => { if (state.view === 'menu') showMenu(); }, 1800);
