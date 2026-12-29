@@ -133,12 +133,13 @@
 
   function handleKey(event) {
     if (event.key === 'Escape') { togglePause(); return; }
+    if (event.repeat && event.code === 'Space') return;
     if (state.view !== 'game' || state.mode !== 'playing') return;
-    if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') state.angle = Math.max(10, state.angle - 1.5);
-    if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') state.angle = Math.min(80, state.angle + 1.5);
+    if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') { state.angle = Math.max(10, state.angle - 1.5); state.feedback = ''; }
+    if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') { state.angle = Math.min(80, state.angle + 1.5); state.feedback = ''; }
     if (event.key === 'ArrowUp') state.shaft = Math.max(0, state.shaft - 1);
     if (event.key === 'ArrowDown') state.shaft++;
-    if (event.code === 'Space') { event.preventDefault(); state.feedback = 'Stroke ready'; }
+    if (event.code === 'Space') { event.preventDefault(); attemptMeasurement(); }
     if (event.key.toLowerCase() === 'r') startGame();
     const readout = document.querySelector('#aim-readout');
     if (readout) readout.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
@@ -149,6 +150,19 @@
     const bounds = canvas.getBoundingClientRect();
     const ratio = (event.clientX - bounds.left) / bounds.width;
     state.angle = Math.max(10, Math.min(80, Math.round(10 + ratio * 70)));
+  }
+
+  function attemptMeasurement() {
+    if (state.mode !== 'playing') return;
+    const steps = currentLevel().angles;
+    if (state.step >= steps.length) return;
+    state.targetAngle = steps[state.step];
+    if (Math.abs(state.angle - state.targetAngle) > currentLevel().precision) {
+      state.feedback = 'MISALIGNED · ADJUST SIGHT';
+      return;
+    }
+    state.step++;
+    state.feedback = 'ELEVATION RECORDED';
   }
 
   canvas.addEventListener('pointerdown', event => { state.pointerDown = true; canvas.setPointerCapture(event.pointerId); handlePointerMove(event); });
