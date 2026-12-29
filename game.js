@@ -154,17 +154,19 @@
       ctx.fillText('MASTER SIGHT', w * .23, h * .69);
     }
     if (level.hazards) {
-      const hazard = hazardPosition();
-      ctx.save();
-      ctx.strokeStyle = '#a63c2680';
-      ctx.setLineDash([4, 4]);
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(hazard.x, hazard.y, 22, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#302019';
-      ctx.beginPath(); ctx.ellipse(hazard.x, hazard.y, 13, 17, .15, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(hazard.x + 8, hazard.y + 13, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      for (let shaft = 0; shaft < level.shafts; shaft++) {
+        const hazard = hazardPosition(shaft);
+        ctx.save();
+        ctx.strokeStyle = '#a63c2680';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(hazard.x, hazard.y, 22, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#302019';
+        ctx.beginPath(); ctx.ellipse(hazard.x, hazard.y, 13, 17, .15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(hazard.x + 8, hazard.y + 13, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
     }
     drawRig();
     ctx.fillStyle = '#664a2f';
@@ -283,17 +285,16 @@
     ui.insertAdjacentHTML('beforeend', '<section class="paper-panel compact-panel result-panel"><p class="eyebrow">ALL MEASUREMENTS VERIFIED</p><h2>The way is clear.</h2><p class="panel-copy">The workshop exit is unlocked. Reach the green seal to finish this scroll.</p><button class="primary" data-action="exit">Enter the exit →</button></section>');
   }
 
-  function hazardPosition() {
+  function hazardPosition(index) {
     const level = currentLevel();
-    const index = shaftForStep(Math.min(state.step, level.angles.length - 1), level);
     const x = shaftPosition(index, level);
-    const y = state.height * (.47 + Math.sin(state.time * 1.35 + index * 1.4) * .16);
+    const y = state.height * (.47 + Math.sin(state.time * 1.05 + index * 1.4) * .16);
     return { x, y };
   }
 
   function isHazardAtTarget() {
-    const hazard = hazardPosition();
     const requiredShaft = shaftForStep(Math.min(state.step, currentLevel().angles.length - 1));
+    const hazard = hazardPosition(requiredShaft);
     const targetY = state.height * (.31 + localStepIndex(Math.min(state.step, currentLevel().angles.length - 1)) * (.4 / Math.max(stepsForShaft(requiredShaft).length - 1, 1)));
     const targetX = shaftPosition(requiredShaft);
     return Math.hypot(hazard.x - targetX, hazard.y - targetY) < 28;
