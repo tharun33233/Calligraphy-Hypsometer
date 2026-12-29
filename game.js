@@ -383,8 +383,10 @@
     const canAdvance = !isLast && state.levelIndex + 1 < state.unlockedLevels;
     const heading = isLast ? 'The atlas is complete.' : currentLevel().name;
     const eyebrow = isLast ? 'FINAL VICTORY' : 'SCROLL COMPLETE';
-    const nextLabel = isLast ? 'Begin the final scroll again' : canAdvance ? 'Next Level →' : 'Measure again';
-    ui.insertAdjacentHTML('beforeend', `<section class="paper-panel compact-panel result-panel"><p class="eyebrow">${eyebrow}</p><h2>${heading}</h2><p class="panel-copy">Every elevation has been recorded with a clean stroke.</p><div class="result-score"><span>SCORE <b>${state.score}</b></span><span>BEST <b>${state.bestScores[state.levelIndex]}</b></span></div><div class="result-score"><span>MEASURES <b>${state.step} / ${currentLevel().angles.length}</b></span><span>BEST CHAIN <b>${state.maxCombo}</b></span></div><button class="primary" data-action="${canAdvance ? 'next' : 'restart'}">${nextLabel}</button><button data-action="back">Return to title</button></section>`);
+    const nextLabel = isLast ? 'Start a new atlas' : canAdvance ? 'Next Level →' : 'Measure again';
+    const nextAction = isLast ? 'new-atlas' : canAdvance ? 'next' : 'restart';
+    const summary = isLast ? 'The Grand Atelier is signed. Every scroll in the atlas is complete.' : 'Every elevation has been recorded with a clean stroke.';
+    ui.insertAdjacentHTML('beforeend', `<section class="paper-panel compact-panel result-panel" aria-live="polite"><p class="eyebrow">${eyebrow}</p><h2>${heading}</h2><p class="panel-copy">${summary}</p><div class="result-score"><span>SCORE <b>${state.score}</b></span><span>BEST <b>${state.bestScores[state.levelIndex]}</b></span></div><div class="result-score"><span>MEASURES <b>${state.step} / ${currentLevel().angles.length}</b></span><span>BEST CHAIN <b>${state.maxCombo}</b></span></div><button class="primary" data-action="${nextAction}">${nextLabel}</button><button data-action="back">Return to title</button></section>`);
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -476,6 +478,10 @@
     if (action === 'restart') startGame();
     if (action === 'next') {
       state.levelIndex = Math.min(state.levelIndex + 1, levels.length - 1);
+      startGame();
+    }
+    if (action === 'new-atlas') {
+      state.levelIndex = 0;
       startGame();
     }
     if (action === 'exit' && state.view === 'game') showResults();
