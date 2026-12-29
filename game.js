@@ -6,7 +6,8 @@
   const screen = document.querySelector('#screen');
   const state = {
     width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu',
-    angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, feedback: '', levelIndex: 0
+    angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, pointerDragged: false,
+    pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: []
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false }
@@ -23,6 +24,7 @@
     state.step = 0;
     state.shaft = 0;
     state.feedback = '';
+    state.strokeMarks = [];
     state.view = 'game';
     ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span id="hud-status">READY</span></div>';
   }
@@ -87,9 +89,14 @@
     ctx.fillRect(shaftX + 40, h * .17, 4, h * .61);
     for (let i = 0; i < currentLevel().angles.length; i++) {
       const markerY = h * (.31 + i * .12);
-      ctx.strokeStyle = i === state.step ? '#a63c26' : '#9d7a4c';
+      ctx.strokeStyle = i < state.step ? '#4d7554' : i === state.step ? '#a63c26' : '#9d7a4c';
       ctx.lineWidth = i === state.step % 4 ? 3 : 1;
       ctx.beginPath(); ctx.moveTo(shaftX - 31, markerY); ctx.lineTo(shaftX + 31, markerY); ctx.stroke();
+      if (i < state.step) {
+        ctx.strokeStyle = '#456c4b';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(shaftX - 25, markerY - 5); ctx.lineTo(shaftX + 24, markerY + 5); ctx.stroke();
+      }
     }
     drawRig();
     ctx.fillStyle = '#664a2f';
@@ -158,16 +165,29 @@
     if (state.step >= steps.length) return;
     state.targetAngle = steps[state.step];
     if (Math.abs(state.angle - state.targetAngle) > currentLevel().precision) {
-      state.feedback = 'MISALIGNED · ADJUST SIGHT';
+      state.feedback = 'SLOPPY STROKE · RE-ALIGN';
       return;
     }
+    state.strokeMarks.push(state.step);
     state.step++;
-    state.feedback = 'ELEVATION RECORDED';
+    state.feedback = 'CLEAN STROKE · RECORDED';
   }
 
-  canvas.addEventListener('pointerdown', event => { state.pointerDown = true; canvas.setPointerCapture(event.pointerId); handlePointerMove(event); });
-  canvas.addEventListener('pointermove', handlePointerMove);
-  canvas.addEventListener('pointerup', () => { state.pointerDown = false; });
+  canvas.addEventListener('pointerdown', event => {
+    state.pointerDown = true;
+    state.pointerDragged = false;
+    state.pointerStart = { x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (state.pointerDown && state.pointerStart && Math.hypot(event.clientX - state.pointerStart.x, event.clientY - state.pointerStart.y) > 4) state.pointerDragged = true;
+    handlePointerMove(event);
+  });
+  canvas.addEventListener('pointerup', () => {
+    if (state.mode === 'playing' && !state.pointerDragged) attemptMeasurement();
+    state.pointerDown = false;
+    state.pointerStart = null;
+  });
 
   function showMenu() {
     state.view = 'menu';
