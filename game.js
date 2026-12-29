@@ -11,7 +11,7 @@
     pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: [], timerRemaining: Infinity,
     maxTime: Infinity, combo: 0, maxCombo: 0, score: 0, bestScores: [], unlockedLevels: 1,
     completedLevels: [], completedShafts: new Set(), progressRecorded: false,
-    soundEnabled: true, soundVolume: 0.35, audioContext: null, effects: []
+    soundEnabled: true, soundVolume: 0.35, audioContext: null, effects: [], saveNotice: ''
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
@@ -34,6 +34,41 @@
     state.view = 'loading';
     ui.innerHTML = '<section class="paper-panel compact-panel"><p class="eyebrow">G1429 · FIELD NOTES</p><h2>Unfurling the scroll…</h2><p class="panel-copy">Preparing the atelier.</p></section>';
     return loadAsset('assets/atelier-seal.svg').then(image => { assets.seal = image; });
+  }
+  function loadProgress() {
+    try {
+      const saved = localStorage.getItem('g1429.progress.v1');
+      if (!saved) return;
+      const data = JSON.parse(saved);
+      if (!data || !Number.isInteger(data.unlockedLevels) || !Array.isArray(data.bestScores) ||
+          !Array.isArray(data.completedLevels) || typeof data.soundEnabled !== 'boolean' ||
+          !Number.isFinite(data.soundVolume) || data.soundVolume < 0 || data.soundVolume > 1) {
+        throw new Error('Saved progress has an invalid format.');
+      }
+      state.unlockedLevels = Math.max(1, Math.min(levels.length, data.unlockedLevels));
+      state.bestScores = levels.map((_, index) => Number.isFinite(data.bestScores[index]) && data.bestScores[index] >= 0 ? data.bestScores[index] : 0);
+      state.completedLevels = levels.map((_, index) => data.completedLevels[index] === true);
+      state.soundEnabled = data.soundEnabled;
+      state.soundVolume = data.soundVolume;
+    } catch (error) {
+      console.warn('Saved progress could not be loaded:', error);
+      state.saveNotice = 'Saved progress could not be loaded; this session will start fresh.';
+    }
+  }
+  function saveProgress() {
+    try {
+      localStorage.setItem('g1429.progress.v1', JSON.stringify({
+        unlockedLevels: state.unlockedLevels,
+        completedLevels: state.completedLevels,
+        bestScores: state.bestScores,
+        soundEnabled: state.soundEnabled,
+        soundVolume: state.soundVolume
+      }));
+      state.saveNotice = '';
+    } catch (error) {
+      console.error('Progress could not be saved:', error);
+      state.saveNotice = 'Progress could not be saved in this browser.';
+    }
   }
   function shaftForStep(step, level = currentLevel()) {
     return level.shaftsForSteps ? level.shaftsForSteps[step] : Math.floor(step / Math.ceil(level.angles.length / level.shafts));
@@ -379,6 +414,7 @@
       state.completedLevels[state.levelIndex] = true;
       state.bestScores[state.levelIndex] = Math.max(state.bestScores[state.levelIndex] || 0, state.score);
       state.unlockedLevels = Math.max(state.unlockedLevels, Math.min(levels.length, state.levelIndex + 2));
+      saveProgress();
     }
     const canAdvance = !isLast && state.levelIndex + 1 < state.unlockedLevels;
     const heading = isLast ? 'The atlas is complete.' : currentLevel().name;
@@ -413,6 +449,10 @@
         <p class="eyebrow">THE CARTOGRAPHER'S FIELD STUDY</p>
         <h2>Read the height<br><em>between the lines.</em></h2>
         <p class="panel-copy">A quiet instrument. A careful hand. Four scrolls waiting to be measured.</p>
+        <label class="level-picker">SELECT A SCROLL
+          <select id="level-select">${levels.slice(0, state.unlockedLevels).map((level, index) => `<option value="${index}" ${index === state.levelIndex ? 'selected' : ''}>${String(index + 1).padStart(2, '0')} · ${level.name}</option>`).join('')}</select>
+        </label>
+        ${state.saveNotice ? `<p class="save-notice" role="status">${state.saveNotice}</p>` : ''}
         <nav class="menu-actions" aria-label="Main menu">
           <button class="primary" data-action="play">Begin measuring <span>→</span></button>
           <button data-action="tutorial">Field guide</button>
@@ -430,6 +470,9 @@
         <p class="eyebrow">PREFERENCES</p><h2>Atelier settings</h2>
         <label class="setting-row"><span>Sound effects</span><input id="sound-enabled" type="checkbox" ${state.soundEnabled ? 'checked' : ''}></label>
         <label class="setting-row"><span>Volume</span><input id="sound-volume" type="range" min="0" max="1" step=".05" value="${state.soundVolume}"><output id="volume-value">${Math.round(state.soundVolume * 100)}%</output></label>
+        <p class="panel-copy progress-summary">Scrolls unlocked: ${state.unlockedLevels} / ${levels.length}</p>
+        ${state.saveNotice ? `<p class="save-notice" role="status">${state.saveNotice}</p>` : ''}
+        <button data-action="reset-progress">Reset saved progress</button>
         <button data-action="back">← Return to title</button>
       </section>`;
   }
@@ -463,13 +506,18 @@
       const output = document.querySelector('#volume-value');
       if (output) output.value = Math.round(state.soundVolume * 100) + '%';
     }
+    if (event.target.id === 'sound-enabled' || event.target.id === 'sound-volume') saveProgress();
   }
 
   function handleUiClick(event) {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
     const action = button.dataset.action;
-    if (action === 'play') { state.levelIndex = state.unlockedLevels - 1; startGame(); }
+    if (action === 'play') {
+      const selectedLevel = document.querySelector('#level-select');
+      state.levelIndex = selectedLevel ? Math.min(Number(selectedLevel.value), state.unlockedLevels - 1) : state.unlockedLevels - 1;
+      startGame();
+    }
     if (action === 'tutorial') showTutorial();
     if (action === 'settings') showSettings();
     if (action === 'back') showMenu();
@@ -483,6 +531,14 @@
     if (action === 'new-atlas') {
       state.levelIndex = 0;
       startGame();
+    }
+    if (action === 'reset-progress' && window.confirm('Reset all unlocked scrolls, completed levels, and best scores? This cannot be undone.')) {
+      state.unlockedLevels = 1;
+      state.bestScores = [];
+      state.completedLevels = [];
+      state.levelIndex = 0;
+      saveProgress();
+      showSettings();
     }
     if (action === 'exit' && state.view === 'game') showResults();
     else if (action === 'exit') {
@@ -551,6 +607,7 @@
   window.addEventListener('keydown', handleKey);
   window.addEventListener('resize', resize);
   resize();
+  loadProgress();
   loadAssets().then(showMenu).catch(error => {
     console.error(error);
     state.mode = 'error';

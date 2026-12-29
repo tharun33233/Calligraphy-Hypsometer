@@ -39,12 +39,16 @@ canvas { display: block; width: 100%; height: 100%; }
 .result-panel button { width: 100%; margin-top: 7px; text-align: center; }
 .result-score { display: flex; justify-content: space-between; gap: 8px; margin: 13px 0; padding: 10px 0; border-top: 1px solid #92754e55; border-bottom: 1px solid #92754e55; color: #806344; font-size: 10px; }
 .result-score b { color: #a63c26; font-weight: 500; }
-.paper-panel { position: absolute; pointer-events: auto; top: 50%; left: 50%; width: min(470px, 85%); transform: translate(-50%, -50%); padding: clamp(24px, 5vw, 48px); background: rgba(245, 234, 207, .88); border: 1px solid #9a7447a8; box-shadow: 0 12px 50px #51381d1f, inset 0 0 0 5px #ead9b5; }
+.paper-panel { position: absolute; pointer-events: auto; top: 50%; left: 50%; width: min(470px, 85%); max-height: 94%; overflow-y: auto; transform: translate(-50%, -50%); padding: clamp(24px, 5vw, 48px); background: rgba(245, 234, 207, .88); border: 1px solid #9a7447a8; box-shadow: 0 12px 50px #51381d1f, inset 0 0 0 5px #ead9b5; }
 .menu-panel { animation: unfurl .7s cubic-bezier(.2,.8,.2,1) both; }
 .paper-panel h2 { margin: 11px 0; font: 600 clamp(27px, 4vw, 43px)/1.08 'Playfair Display', Georgia, serif; color: var(--ink); }
 .paper-panel h2 em { color: var(--vermilion); font-weight: 500; }
 .panel-copy { max-width: 330px; color: #72573a; font-size: 11px; line-height: 1.8; }
 .menu-actions { display: grid; gap: 8px; width: min(280px, 100%); margin-top: 21px; }
+.level-picker { display: grid; gap: 6px; margin-top: 17px; color: #806344; font-size: 8px; letter-spacing: .12em; }
+.level-picker select { min-height: 36px; width: 100%; padding: 7px 9px; border: 1px solid #81613c88; background: #f0dfbd; color: var(--ink); font: 10px 'DM Mono', monospace; }
+.save-notice { color: #a63c26; font-size: 9px; line-height: 1.5; }
+.progress-summary { margin: 8px auto 16px; }
 .paper-panel button { cursor: pointer; min-height: 39px; padding: 8px 13px; border: 1px solid #81613c88; background: transparent; color: var(--ink); text-align: left; font-size: 10px; letter-spacing: .06em; transition: background .2s, color .2s, transform .2s; }
 .paper-panel button:hover, .paper-panel button:focus-visible { background: var(--ink); color: var(--paper-light); transform: translateX(3px); outline: none; }
 .paper-panel button.primary { background: var(--vermilion); border-color: var(--vermilion); color: #fff0d6; }
