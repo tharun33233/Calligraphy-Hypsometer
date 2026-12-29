@@ -406,6 +406,7 @@
   }
 
   function showResults() {
+    ui.querySelectorAll('.result-panel').forEach(panel => panel.remove());
     const isLast = state.levelIndex === levels.length - 1;
     state.mode = isLast ? 'victory' : 'level-complete';
     if (!state.progressRecorded) {
