@@ -19,7 +19,7 @@
     state.shaft = 0;
     state.feedback = '';
     state.view = 'game';
-    ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div>';
+    ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span id="hud-status">READY</span></div>';
   }
 
   function showTutorial() {
@@ -84,8 +84,19 @@
     ctx.font = '11px "DM Mono", monospace';
     ctx.fillText('PRACTICE SHAFT', shaftX - 47, h * .13);
     ctx.fillText('SIGHT ' + Math.round(state.angle) + '°', w * .1, h * .86);
+    updateHud();
   }
 
+  function updateHud() {
+    const progress = document.querySelector('#hud-progress');
+    const shaft = document.querySelector('#hud-shaft');
+    const status = document.querySelector('#hud-status');
+    const aim = document.querySelector('#aim-readout');
+    if (progress) progress.textContent = Math.min(state.step, 4) + ' / 4';
+    if (shaft) shaft.textContent = String(state.shaft + 1).padStart(2, '0');
+    if (status) status.textContent = state.feedback || 'READY';
+    if (aim) aim.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
+  }
   function togglePause() {
     if (state.mode === 'playing') {
       state.mode = 'paused';
