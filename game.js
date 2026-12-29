@@ -4,12 +4,22 @@
   const canvas = document.querySelector('#game');
   const ctx = canvas.getContext('2d');
   const screen = document.querySelector('#screen');
-  const state = { width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu' };
+  const state = {
+    width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu',
+    angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, feedback: ''
+  };
   const ui = document.querySelector('#interface');
 
   function startGame() {
     state.view = 'game';
-    ui.innerHTML = '<section class="paper-panel compact-panel"><p class="eyebrow">G1429 · FIELD STUDY</p><h2>Practice room</h2><p class="panel-copy">The measuring rig is being prepared.</p><button data-action="back">← Return to title</button></section>';
+    state.mode = 'playing';
+    state.angle = 42;
+    state.targetAngle = 42;
+    state.step = 0;
+    state.shaft = 0;
+    state.feedback = '';
+    state.view = 'game';
+    ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div>';
   }
 
   function showTutorial() {
@@ -27,10 +37,92 @@
       </section>`;
   }
 
-  function renderGame() {}
+  function drawRig() {
+    const w = state.width;
+    const h = state.height;
+    const baseX = w * .28;
+    const baseY = h * .75;
+    const length = Math.min(w, h) * .28;
+    const radians = -state.angle * Math.PI / 180;
+    ctx.save();
+    ctx.translate(baseX, baseY);
+    ctx.fillStyle = '#79522d';
+    ctx.fillRect(-28, 0, 56, 9);
+    ctx.fillRect(-5, -12, 10, 14);
+    ctx.strokeStyle = '#72502c';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(Math.cos(radians) * length, Math.sin(radians) * length); ctx.stroke();
+    ctx.strokeStyle = '#c39144'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(Math.cos(radians) * length, Math.sin(radians) * length); ctx.stroke();
+    ctx.fillStyle = '#a63c26';
+    ctx.beginPath(); ctx.arc(Math.cos(radians) * length, Math.sin(radians) * length, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function renderGame() {
+    if (state.view !== 'game') return;
+    const w = state.width;
+    const h = state.height;
+    ctx.fillStyle = 'rgba(77, 52, 29, .24)';
+    ctx.fillRect(0, h * .78, w, h * .22);
+    ctx.fillStyle = '#8b6740';
+    ctx.fillRect(0, h * .78, w, 2);
+    const shaftX = w * .7;
+    ctx.fillStyle = 'rgba(89, 61, 36, .12)';
+    ctx.fillRect(shaftX - 40, h * .17, 80, h * .61);
+    ctx.fillStyle = '#86643d';
+    ctx.fillRect(shaftX - 44, h * .17, 4, h * .61);
+    ctx.fillRect(shaftX + 40, h * .17, 4, h * .61);
+    for (let i = 0; i < 4; i++) {
+      const markerY = h * (.31 + i * .12);
+      ctx.strokeStyle = i === state.step % 4 ? '#a63c26' : '#9d7a4c';
+      ctx.lineWidth = i === state.step % 4 ? 3 : 1;
+      ctx.beginPath(); ctx.moveTo(shaftX - 31, markerY); ctx.lineTo(shaftX + 31, markerY); ctx.stroke();
+    }
+    drawRig();
+    ctx.fillStyle = '#664a2f';
+    ctx.font = '11px "DM Mono", monospace';
+    ctx.fillText('PRACTICE SHAFT', shaftX - 47, h * .13);
+    ctx.fillText('SIGHT ' + Math.round(state.angle) + '°', w * .1, h * .86);
+  }
+
+  function togglePause() {
+    if (state.mode === 'playing') {
+      state.mode = 'paused';
+      ui.insertAdjacentHTML('beforeend', '<section class="paper-panel compact-panel pause-panel"><p class="eyebrow">THE INK RESTS</p><h2>Paused</h2><p class="panel-copy">Take a breath before the next measure.</p><button class="primary" data-action="resume">Resume</button><button data-action="restart">Restart</button><button data-action="back">Return to title</button></section>');
+    } else if (state.mode === 'paused') {
+      state.mode = 'playing';
+      ui.querySelector('.pause-panel')?.remove();
+    }
+  }
+
+  function handleKey(event) {
+    if (event.key === 'Escape') { togglePause(); return; }
+    if (state.view !== 'game' || state.mode !== 'playing') return;
+    if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') state.angle = Math.max(10, state.angle - 1.5);
+    if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') state.angle = Math.min(80, state.angle + 1.5);
+    if (event.key === 'ArrowUp') state.shaft = Math.max(0, state.shaft - 1);
+    if (event.key === 'ArrowDown') state.shaft++;
+    if (event.code === 'Space') { event.preventDefault(); state.feedback = 'Stroke ready'; }
+    if (event.key.toLowerCase() === 'r') startGame();
+    const readout = document.querySelector('#aim-readout');
+    if (readout) readout.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
+  }
+
+  function handlePointerMove(event) {
+    if (!state.pointerDown || state.mode !== 'playing') return;
+    const bounds = canvas.getBoundingClientRect();
+    const ratio = (event.clientX - bounds.left) / bounds.width;
+    state.angle = Math.max(10, Math.min(80, Math.round(10 + ratio * 70)));
+  }
+
+  canvas.addEventListener('pointerdown', event => { state.pointerDown = true; canvas.setPointerCapture(event.pointerId); handlePointerMove(event); });
+  canvas.addEventListener('pointermove', handlePointerMove);
+  canvas.addEventListener('pointerup', () => { state.pointerDown = false; });
 
   function showMenu() {
     state.view = 'menu';
+    state.mode = 'menu';
     ui.innerHTML = `
       <section class="paper-panel menu-panel">
         <p class="eyebrow">THE CARTOGRAPHER'S FIELD STUDY</p>
@@ -64,6 +156,9 @@
     if (action === 'tutorial') showTutorial();
     if (action === 'settings') showSettings();
     if (action === 'back') showMenu();
+    if (action === 'pause') togglePause();
+    if (action === 'resume') togglePause();
+    if (action === 'restart') startGame();
     if (action === 'exit') {
       button.textContent = 'You may close this tab';
       window.setTimeout(() => { if (state.view === 'menu') showMenu(); }, 1800);
@@ -107,6 +202,7 @@
   }
 
   ui.addEventListener('click', handleUiClick);
+  window.addEventListener('keydown', handleKey);
   window.addEventListener('resize', resize);
   resize();
   showMenu();
