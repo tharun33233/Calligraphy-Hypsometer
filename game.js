@@ -19,7 +19,7 @@
     state.view = 'game';
     state.mode = 'playing';
     state.angle = 42;
-    state.targetAngle = 42;
+    state.targetAngle = currentLevel().angles[0];
     state.step = 0;
     state.shaft = 0;
     state.feedback = '';
@@ -66,6 +66,7 @@
 
   function renderGame() {
     if (state.view !== 'game') return;
+    state.targetAngle = currentLevel().angles[Math.min(state.step, currentLevel().angles.length - 1)];
     const w = state.width;
     const h = state.height;
     ctx.fillStyle = 'rgba(77, 52, 29, .24)';
@@ -86,7 +87,7 @@
     ctx.fillRect(shaftX + 40, h * .17, 4, h * .61);
     for (let i = 0; i < currentLevel().angles.length; i++) {
       const markerY = h * (.31 + i * .12);
-      ctx.strokeStyle = i === state.step % 4 ? '#a63c26' : '#9d7a4c';
+      ctx.strokeStyle = i === state.step ? '#a63c26' : '#9d7a4c';
       ctx.lineWidth = i === state.step % 4 ? 3 : 1;
       ctx.beginPath(); ctx.moveTo(shaftX - 31, markerY); ctx.lineTo(shaftX + 31, markerY); ctx.stroke();
     }
@@ -98,6 +99,14 @@
     ctx.fillText(currentLevel().name, w * .07, h * .09);
     ctx.font = '11px "DM Mono", monospace';
     ctx.fillText('PRACTICE SHAFT · NO SPILLS', shaftX - 78, h * .13);
+    ctx.fillStyle = '#a63c26';
+    ctx.font = '10px "DM Mono", monospace';
+    ctx.fillText('TARGET ' + state.targetAngle + '°', shaftX + 52, h * (.31 + Math.min(state.step, 3) * .12) + 4);
+    ctx.strokeStyle = Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? '#4d7554' : '#a63c26';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(w * .28, h * .75 - 6, 25, -Math.PI * .9, -Math.PI * .42);
+    ctx.stroke();
     ctx.fillText('SIGHT ' + Math.round(state.angle) + '°', w * .1, h * .86);
     updateHud();
   }
@@ -109,7 +118,7 @@
     const aim = document.querySelector('#aim-readout');
     if (progress) progress.textContent = Math.min(state.step, 4) + ' / 4';
     if (shaft) shaft.textContent = String(state.shaft + 1).padStart(2, '0');
-    if (status) status.textContent = state.feedback || 'READY';
+    if (status) status.textContent = state.feedback || (Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? 'ALIGNED' : 'ALIGN SIGHT');
     if (aim) aim.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
   }
   function togglePause() {
