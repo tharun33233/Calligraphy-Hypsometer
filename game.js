@@ -8,7 +8,8 @@
     width: 0, height: 0, lastTime: 0, time: 0, mode: 'menu', view: 'menu',
     angle: 42, targetAngle: 42, step: 0, shaft: 0, pointerDown: false, pointerDragged: false,
     pointerStart: null, feedback: '', levelIndex: 0, strokeMarks: [], timerRemaining: Infinity,
-    maxTime: Infinity, combo: 0, maxCombo: 0
+    maxTime: Infinity, combo: 0, maxCombo: 0, score: 0, bestScores: [], unlockedLevels: 1,
+    completedLevels: [], completedShafts: new Set(), progressRecorded: false
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
@@ -45,8 +46,11 @@
     state.maxTime = state.timerRemaining;
     state.combo = 0;
     state.maxCombo = 0;
+    state.score = 0;
+    state.completedShafts = new Set();
+    state.progressRecorded = false;
     state.view = 'game';
-    ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span id="hud-status">READY</span></div>';
+    ui.innerHTML = '<div class="game-tools"><button data-action="pause" aria-label="Pause">Ⅱ</button><button data-action="restart">↻</button><button data-action="back">Menu</button></div><div class="aim-readout" id="aim-readout">SIGHT · 42°</div><div class="hud" aria-live="polite"><span>STEP <b id="hud-progress">0 / 4</b></span><span>SHAFT <b id="hud-shaft">01</b></span><span>TIME <b id="hud-time">∞</b></span><span>COMBO <b id="hud-combo">0</b></span><span>SCORE <b id="hud-score">0</b></span><span id="hud-status">READY</span></div>';
   }
 
   function showTutorial() {
@@ -217,12 +221,14 @@
     const aim = document.querySelector('#aim-readout');
     const timer = document.querySelector('#hud-time');
     const combo = document.querySelector('#hud-combo');
+    const score = document.querySelector('#hud-score');
     if (progress) progress.textContent = Math.min(state.step, currentLevel().angles.length) + ' / ' + currentLevel().angles.length;
     if (shaft) shaft.textContent = String(state.shaft + 1).padStart(2, '0');
     if (status) status.textContent = state.feedback || (Math.abs(state.angle - state.targetAngle) <= currentLevel().precision ? 'ALIGNED' : 'ALIGN SIGHT');
     if (aim) aim.textContent = 'SIGHT · ' + Math.round(state.angle) + '°';
     if (timer) timer.textContent = Number.isFinite(state.timerRemaining) ? Math.ceil(state.timerRemaining) + 's' : '∞';
     if (combo) combo.textContent = String(state.combo);
+    if (score) score.textContent = String(state.score);
     const hud = document.querySelector('.hud');
     if (hud) hud.classList.toggle('low-time', state.timerRemaining <= 15);
   }
@@ -285,9 +291,16 @@
       return;
     }
     state.strokeMarks.push(state.step);
+    const accuracyBonus = Math.round((currentLevel().precision - Math.abs(state.angle - state.targetAngle)) * 15);
     state.step++;
     state.combo++;
     state.maxCombo = Math.max(state.maxCombo, state.combo);
+    state.score += 100 + accuracyBonus + state.combo * 20;
+    const shaft = shaftForStep(state.step - 1);
+    if (!state.completedShafts.has(shaft) && stepsForShaft(shaft).every(index => index < state.step)) {
+      state.completedShafts.add(shaft);
+      state.score += 200;
+    }
     if (Number.isFinite(state.timerRemaining)) {
       state.timerRemaining = Math.min(state.maxTime + 20, state.timerRemaining + 4);
     }
@@ -320,8 +333,15 @@
 
   function showResults() {
     state.mode = 'level-complete';
+    if (!state.progressRecorded) {
+      state.progressRecorded = true;
+      state.completedLevels[state.levelIndex] = true;
+      state.bestScores[state.levelIndex] = Math.max(state.bestScores[state.levelIndex] || 0, state.score);
+      state.unlockedLevels = Math.max(state.unlockedLevels, Math.min(levels.length, state.levelIndex + 2));
+    }
     const isLast = state.levelIndex === levels.length - 1;
-    ui.insertAdjacentHTML('beforeend', `<section class="paper-panel compact-panel result-panel"><p class="eyebrow">SCROLL COMPLETE</p><h2>${currentLevel().name}</h2><p class="panel-copy">Every elevation has been recorded with a clean stroke.</p><div class="result-score">MEASURES <b>${state.step} / ${currentLevel().angles.length}</b></div><button class="primary" data-action="${isLast ? 'restart' : 'next'}">${isLast ? 'Measure again' : 'Next Level →'}</button><button data-action="back">Return to title</button></section>`);
+    const canAdvance = !isLast && state.levelIndex + 1 < state.unlockedLevels;
+    ui.insertAdjacentHTML('beforeend', `<section class="paper-panel compact-panel result-panel"><p class="eyebrow">SCROLL COMPLETE</p><h2>${currentLevel().name}</h2><p class="panel-copy">Every elevation has been recorded with a clean stroke.</p><div class="result-score"><span>SCORE <b>${state.score}</b></span><span>BEST <b>${state.bestScores[state.levelIndex]}</b></span></div><div class="result-score"><span>MEASURES <b>${state.step} / ${currentLevel().angles.length}</b></span><span>BEST CHAIN <b>${state.maxCombo}</b></span></div><button class="primary" data-action="${canAdvance ? 'next' : 'restart'}">${canAdvance ? 'Next Level →' : 'Measure again'}</button><button data-action="back">Return to title</button></section>`);
   }
 
   canvas.addEventListener('pointerdown', event => {
@@ -372,7 +392,7 @@
     const button = event.target.closest('button[data-action]');
     if (!button) return;
     const action = button.dataset.action;
-    if (action === 'play') startGame();
+    if (action === 'play') { state.levelIndex = state.unlockedLevels - 1; startGame(); }
     if (action === 'tutorial') showTutorial();
     if (action === 'settings') showSettings();
     if (action === 'back') showMenu();
