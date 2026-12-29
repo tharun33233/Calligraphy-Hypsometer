@@ -12,7 +12,7 @@
   };
   const levels = [
     { name: 'Parchment Practice Studio', shafts: 1, angles: [42, 51, 34, 63], time: 0, precision: 5, hazards: false },
-    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], time: 75, precision: 5, hazards: true }
+    { name: 'Blotting Ink Workshop', shafts: 2, angles: [40, 55, 33, 62, 47, 29], time: 75, precision: 5, hazards: true, exitRequired: true }
   ];
 
   function currentLevel() { return levels[state.levelIndex]; }
@@ -70,6 +70,12 @@
     ctx.fillStyle = '#a63c26';
     ctx.beginPath(); ctx.arc(Math.cos(radians) * length, Math.sin(radians) * length, 7, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+  }
+  if (level.exitRequired && state.step === level.angles.length) {
+    ctx.fillStyle = '#4d7554';
+    ctx.fillRect(w * .86, h * .64, 15, h * .14);
+    ctx.fillStyle = '#f0dfbd';
+    ctx.fillText('EXIT', w * .855, h * .81);
   }
 
   function renderGame() {
@@ -233,7 +239,15 @@
       state.timerRemaining = Math.min(state.maxTime + 20, state.timerRemaining + 4);
     }
     state.feedback = 'CLEAN STROKE · RECORDED';
-    if (state.step === steps.length) showResults();
+    if (state.step === steps.length) {
+      if (currentLevel().exitRequired) showExitGate();
+      else showResults();
+    }
+  }
+
+  function showExitGate() {
+    state.mode = 'exit-ready';
+    ui.insertAdjacentHTML('beforeend', '<section class="paper-panel compact-panel result-panel"><p class="eyebrow">ALL MEASUREMENTS VERIFIED</p><h2>The way is clear.</h2><p class="panel-copy">The workshop exit is unlocked. Reach the green seal to finish this scroll.</p><button class="primary" data-action="exit">Enter the exit →</button></section>');
   }
 
   function hazardPosition() {
@@ -318,7 +332,8 @@
       state.levelIndex = Math.min(state.levelIndex + 1, levels.length - 1);
       startGame();
     }
-    if (action === 'exit') {
+    if (action === 'exit' && state.view === 'game') showResults();
+    else if (action === 'exit') {
       button.textContent = 'You may close this tab';
       window.setTimeout(() => { if (state.view === 'menu') showMenu(); }, 1800);
     }
