@@ -14,7 +14,17 @@
 
   function showTutorial() {
     state.view = 'tutorial';
-    ui.innerHTML = '<section class="paper-panel compact-panel"><p class="eyebrow">FIELD GUIDE</p><h2>Measure with care</h2><p class="panel-copy">Align the sight to each marked elevation, then make one clean ink stroke.</p><button data-action="back">← Return to title</button></section>';
+    ui.innerHTML = `
+      <section class="paper-panel guide-panel">
+        <p class="eyebrow">FIELD GUIDE · 01</p><h2>Measure with care.</h2>
+        <div class="guide-copy">
+          <p><b>01 · ALIGN</b> Match the brass sight to the marked elevation. Switch vertical shafts as you work.</p>
+          <p><b>02 · MEASURE</b> Press <kbd>Space</kbd> or click the instrument to draw a confirming stroke. Each step counts once.</p>
+          <p><b>03 · KEEP IT CLEAN</b> Accurate strokes build a combo and extend the clock. Ink blots can obstruct your route; watch their warning marks.</p>
+        </div>
+        <div class="guide-controls"><span><kbd>←</kbd> <kbd>→</kbd> align</span><span><kbd>↑</kbd> shaft</span><span><kbd>Space</kbd> stroke</span><span><kbd>Esc</kbd> pause</span><span>Mouse: drag the dial, click to stroke</span></div>
+        <div class="guide-actions"><button data-action="back">← Menu</button><button class="primary" data-action="play">Start Game →</button></div>
+      </section>`;
   }
 
   function renderGame() {}
